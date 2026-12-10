@@ -8,14 +8,15 @@
   :root {
     color-scheme: light dark;
     --b: 100%; /* light-mode brightness, set by the slider */
-    --bg: color-mix(in srgb, #ffeb3b var(--b), #000);
+    --bg: color-mix(in srgb, #fff3c4 var(--b), #000);
     --card: color-mix(in srgb, #ffffff var(--b), #000);
     --text: #1d1d1f;
-    --muted: color-mix(in srgb, #6e6e73 var(--b), #000);
-    --border: color-mix(in srgb, #d9d9de var(--b), #000);
-    --accent: #2f6fed;
+    --muted: color-mix(in srgb, #5c5640 var(--b), #000);
+    --border: color-mix(in srgb, #e3d28f var(--b), #000);
+    --accent: #1f5fdc;
+    --heading: #a84300;
     --todo: var(--muted);
-    --progress: #b86e00;
+    --progress: #8f5200;
     --done: #1d8a4a;
   }
   :root[data-theme="light"] { color-scheme: light; }
@@ -27,6 +28,7 @@
       --muted: #9a9aa2;
       --border: #3a3a40;
       --accent: #6b9bff;
+      --heading: #ffa24d;
       --todo: #9a9aa2;
       --progress: #f0a53a;
       --done: #4cc57c;
@@ -40,13 +42,14 @@
     --muted: #9a9aa2;
     --border: #3a3a40;
     --accent: #6b9bff;
+    --heading: #ffa24d;
     --todo: #9a9aa2;
     --progress: #f0a53a;
     --done: #4cc57c;
   }
   .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 20px; }
   .top h1 { margin: 0; }
-  h1 { color: #e65c00; }
+  h1 { color: var(--heading); }
   .theme { display: flex; align-items: center; gap: 8px; font-size: 0.85rem; color: var(--muted); }
   .theme select { padding: 4px 8px; font-size: 0.85rem; font-weight: 400; color: var(--text); }
   .theme button.small { padding: 4px 10px; font-size: 0.85rem; }
