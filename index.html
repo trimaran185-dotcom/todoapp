@@ -1,0 +1,1273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>To-Do Tracker</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --b: 100%; /* light-mode brightness, set by the slider */
+    --bg: color-mix(in srgb, #f5f5f7 var(--b), #000);
+    --card: color-mix(in srgb, #ffffff var(--b), #000);
+    --text: #1d1d1f;
+    --muted: color-mix(in srgb, #6e6e73 var(--b), #000);
+    --border: color-mix(in srgb, #d9d9de var(--b), #000);
+    --accent: #2f6fed;
+    --todo: var(--muted);
+    --progress: #b86e00;
+    --done: #1d8a4a;
+  }
+  :root[data-theme="light"] { color-scheme: light; }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #161618;
+      --card: #232326;
+      --text: #f2f2f4;
+      --muted: #9a9aa2;
+      --border: #3a3a40;
+      --accent: #6b9bff;
+      --todo: #9a9aa2;
+      --progress: #f0a53a;
+      --done: #4cc57c;
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #161618;
+    --card: #232326;
+    --text: #f2f2f4;
+    --muted: #9a9aa2;
+    --border: #3a3a40;
+    --accent: #6b9bff;
+    --todo: #9a9aa2;
+    --progress: #f0a53a;
+    --done: #4cc57c;
+  }
+  .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 20px; }
+  .top h1 { margin: 0; }
+  .theme { display: flex; align-items: center; gap: 8px; font-size: 0.85rem; color: var(--muted); }
+  .theme select { padding: 4px 8px; font-size: 0.85rem; font-weight: 400; color: var(--text); }
+  .theme button.small { padding: 4px 10px; font-size: 0.85rem; }
+  .theme input[type="range"] { width: 90px; accent-color: var(--accent); }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    line-height: 1.4;
+  }
+  main {
+    max-width: 640px;
+    margin: 0 auto;
+    padding: 32px 16px 64px;
+  }
+  h1 { font-size: 1.5rem; margin: 0 0 20px; }
+  form { display: flex; gap: 8px; margin-bottom: 16px; }
+  input[type="text"], select, button {
+    font: inherit;
+    color: var(--text);
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+  }
+  input[type="text"] { flex: 1; min-width: 0; }
+  button { cursor: pointer; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .filters { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+  .filters button { padding: 6px 12px; font-size: 0.9rem; color: var(--muted); }
+  .filters button[aria-pressed="true"] { color: var(--text); border-color: var(--accent); font-weight: 600; }
+  ul { list-style: none; margin: 0; padding: 0; }
+  li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 10px;
+    margin-bottom: 8px;
+  }
+  li .text { flex: 1; min-width: 0; word-break: break-word; cursor: text; padding: 2px 4px; }
+  li.done .text { text-decoration: line-through; color: var(--muted); }
+  li input.edit { flex: 1; min-width: 0; padding: 4px 8px; }
+  select { padding: 6px 8px; font-size: 0.9rem; font-weight: 600; }
+  select[data-status="todo"] { color: var(--todo); }
+  select[data-status="progress"] { color: var(--progress); }
+  select[data-status="done"] { color: var(--done); }
+  select.prio { font-weight: 600; }
+  select.prio[data-prio="high"] { color: #d63b3b; }
+  select.prio[data-prio="medium"] { color: var(--progress); }
+  select.prio[data-prio="low"] { color: var(--muted); }
+  h2 { font-size: 0.95rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; margin: 24px 0 8px; }
+  h2 .n { font-weight: 400; }
+  .del { border: none; background: none; color: var(--muted); font-size: 1.2rem; padding: 4px 8px; }
+  .del:hover { color: #d63b3b; }
+  li { flex-wrap: wrap; }
+  li.dropping { border-color: var(--accent); border-style: dashed; background: color-mix(in srgb, var(--accent) 10%, var(--card)); }
+  .meta { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 0.8rem; color: var(--muted); padding: 0 4px; }
+  .meta .stamp { color: var(--done); }
+  .att { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--border); border-radius: 6px; padding: 1px 4px 1px 8px; }
+  .att a { color: var(--accent); text-decoration: none; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .att a:hover { text-decoration: underline; }
+  .att button { border: none; background: none; padding: 0 4px; font-size: 1rem; color: var(--muted); }
+  .att button:hover { color: #d63b3b; }
+  input.due { font: inherit; font-size: 0.85rem; color: var(--muted); background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 5px 6px; }
+  input.due[data-state="overdue"] { color: #d63b3b; border-color: #d63b3b; font-weight: 600; }
+  input.due[data-state="today"] { color: var(--progress); border-color: var(--progress); font-weight: 600; }
+  select.rep { font-weight: 400; font-size: 0.85rem; color: var(--muted); }
+  select.rep:disabled { opacity: 0.55; cursor: not-allowed; }
+  .rep-badge { color: var(--accent); font-weight: 600; }
+  form { flex-wrap: wrap; }
+  input[type="text"]#new-task { flex: 1 1 200px; }
+  .clip { border: none; background: none; font-size: 1.1rem; padding: 4px 6px; }
+  .toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
+  .toolbar .filters { margin-bottom: 0; }
+  .search { position: relative; flex: 1 1 180px; max-width: 260px; }
+  .search input { width: 100%; padding: 6px 30px 6px 10px; font-size: 0.9rem; }
+  .search .clear { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); border: none; background: none; color: var(--muted); font-size: 1.1rem; padding: 2px 8px; }
+  .search .clear:hover { color: var(--text); }
+  .toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 10; display: flex; align-items: center; gap: 12px; background: var(--card); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 8px 8px 8px 14px; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25); max-width: calc(100% - 32px); }
+  .toast:empty { display: none; }
+  .toast button { padding: 4px 12px; font-weight: 600; color: var(--accent); border-color: var(--accent); }
+  li[aria-current="true"] { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--card)); }
+  .help { position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.45); padding: 16px; }
+  .help[hidden] { display: none; }
+  .help .box { background: var(--card); color: var(--text); border: 1px solid var(--border); border-radius: 12px; padding: 16px 20px; max-width: 360px; width: 100%; box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35); }
+  .help h3 { margin: 0 0 10px; font-size: 1rem; }
+  .help dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0 0 12px; font-size: 0.9rem; }
+  .help dt { white-space: nowrap; }
+  .help dd { margin: 0; color: var(--muted); }
+  kbd { font: inherit; font-size: 0.8rem; background: var(--bg); border: 1px solid var(--border); border-radius: 4px; padding: 1px 6px; }
+  .empty { text-align: center; color: var(--muted); padding: 32px 0; }
+  .hint { color: var(--muted); font-size: 0.8rem; margin-top: 16px; text-align: center; }
+
+  /* Readability pass: clearer header, labelled add form, tucked-away settings */
+  body { font-size: 1rem; line-height: 1.5; }
+  .top { margin-bottom: 12px; }
+  h1 { font-size: 1.75rem; line-height: 1.2; }
+  .sub { margin: 4px 0 0; color: var(--muted); font-size: 1rem; }
+  .settings { margin-bottom: 16px; font-size: 0.9rem; }
+  .settings summary { cursor: pointer; color: var(--muted); padding: 4px 0; width: max-content; }
+  .settings summary:hover { color: var(--text); }
+  .settings[open] .theme { margin-top: 8px; flex-wrap: wrap; row-gap: 10px; }
+  .note { margin: 6px 0 0; color: var(--muted); font-size: 0.85rem; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 20px; align-items: flex-end; gap: 12px; }
+  .card .form-title { flex-basis: 100%; font-size: 1.1rem; font-weight: 700; }
+  .field { display: flex; flex-direction: column; gap: 4px; }
+  .field.grow { flex: 1 1 100%; }
+  .field input[type="text"], .field input[type="text"]#new-task { flex: none; width: 100%; }
+  .field label { font-size: 0.9rem; font-weight: 600; }
+  .field .opt { font-weight: 400; color: var(--muted); }
+  .card input[type="text"], .card input.due, .card select { font-size: 1rem; padding: 10px 12px; }
+  .card select.rep, .card input.due { color: var(--text); font-weight: 400; }
+  .card select.prio { font-weight: 600; }
+  .card .add-btn { padding: 11px 22px; font-weight: 700; margin-left: auto; }
+  .card .note.full { flex-basis: 100%; margin: 0; }
+  /* Task rows: the wording gets its own full-width line, controls sit in one row beneath it */
+  li { gap: 8px 8px; padding: 10px 12px; }
+  li .text { font-size: 1.05rem; flex: 1 1 100%; padding: 2px 4px 4px; }
+  li input.edit { flex: 1 1 100%; font-size: 1.05rem; }
+  li select, li input.due { font-size: 0.85rem; padding: 4px 8px; }
+  li .del { margin-left: auto; }
+  .filters button { font-size: 0.95rem; }
+</style>
+</head>
+<body>
+<main>
+  <header class="top">
+    <div>
+      <h1>To-Do Tracker</h1>
+      <p class="sub">Write down what you need to do, then tick it off.</p>
+    </div>
+  </header>
+
+  <details class="settings">
+    <summary>Settings and backup</summary>
+    <div class="theme">
+      <label>Theme
+        <select id="theme-mode" aria-label="Theme">
+          <option value="auto">Auto</option>
+          <option value="light">Light</option>
+          <option value="dark">Dark</option>
+        </select>
+      </label>
+      <label id="bright-wrap">Brightness
+        <input type="range" id="bright" min="70" max="100" step="1" value="100" aria-label="Light mode brightness">
+      </label>
+      <button type="button" id="backup-btn" class="small" title="Download a backup of all tasks, attachments and theme">Backup</button>
+      <button type="button" id="restore-btn" class="small" title="Restore tasks from a backup file">Restore</button>
+      <button type="button" id="notify-btn" class="small" aria-pressed="false" title="Get a notification when tasks are due">Reminders: Off</button>
+      <input type="file" id="restore-file" accept=".json,application/json" hidden>
+    </div>
+    <p class="note">Backup saves everything to a file you can keep. Restore loads one back.</p>
+  </details>
+
+  <form id="add-form" class="card">
+    <div class="form-title">Add a new task</div>
+    <div class="field grow">
+      <label for="new-task">What needs to be done?</label>
+      <input type="text" id="new-task" placeholder="For example: Call the dentist" autocomplete="off" required>
+    </div>
+    <div class="field">
+      <label for="new-due">Due date <span class="opt">(optional)</span></label>
+      <input type="date" id="new-due" class="due" title="Pick the day this is due">
+    </div>
+    <div class="field">
+      <label for="new-repeat">Repeats</label>
+      <select id="new-repeat" class="rep" title="Pick a due date first, then you can make this repeat" disabled>
+        <option value="">Does not repeat</option>
+        <option value="daily">Every day</option>
+        <option value="weekly">Every week</option>
+        <option value="monthly">Every month</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="new-prio">Priority</label>
+      <select id="new-prio" class="prio" data-prio="medium">
+        <option value="low">Low</option>
+        <option value="medium" selected>Medium</option>
+        <option value="high">High</option>
+      </select>
+    </div>
+    <button type="submit" class="primary add-btn">Add task</button>
+    <p class="note full">Tip: choose a due date first if you want the task to repeat.</p>
+  </form>
+
+  <div class="toolbar">
+    <div class="filters" id="filters" role="group" aria-label="Filter by status"></div>
+    <div class="search">
+      <input type="text" id="search" placeholder="Search tasks and files…" aria-label="Search tasks and attachment names" autocomplete="off">
+      <button type="button" class="clear" id="search-clear" aria-label="Clear search" hidden>×</button>
+    </div>
+  </div>
+
+  <section id="active-section">
+    <h2>Active <span class="n" id="active-n"></span></h2>
+    <ul id="list"></ul>
+  </section>
+  <section id="completed-section">
+    <h2>Completed <span class="n" id="completed-n"></span></h2>
+    <ul id="done-list"></ul>
+  </section>
+  <p class="empty" id="empty" hidden></p>
+  <p class="hint">Double-click a task to change its wording. Drag a file onto a task, or use the paperclip, to attach it. Press <kbd>?</kbd> to see keyboard shortcuts.</p>
+</main>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<div id="help" class="help" role="dialog" aria-modal="true" aria-labelledby="help-title" hidden>
+  <div class="box">
+    <h3 id="help-title">Keyboard shortcuts</h3>
+    <dl>
+      <dt><kbd>n</kbd></dt><dd>New task</dd>
+      <dt><kbd>/</kbd></dt><dd>Search</dd>
+      <dt><kbd>↓</kbd> <kbd>↑</kbd></dt><dd>Move through tasks</dd>
+      <dt><kbd>Space</kbd></dt><dd>Toggle done</dd>
+      <dt><kbd>e</kbd></dt><dd>Edit task</dd>
+      <dt><kbd>Delete</kbd></dt><dd>Delete task (Undo available)</dd>
+      <dt><kbd>?</kbd></dt><dd>Show / hide this help</dd>
+      <dt><kbd>Esc</kbd></dt><dd>Close help / clear selection</dd>
+    </dl>
+    <button type="button" id="help-close">Close</button>
+  </div>
+</div>
+
+<script>
+(function () {
+  var STORAGE_KEY = "todo-tracker-v1";
+  var STATUSES = [
+    { value: "todo", label: "To do" },
+    { value: "progress", label: "In progress" },
+    { value: "done", label: "Done" }
+  ];
+  var PRIORITIES = [
+    { value: "high", label: "High", rank: 0 },
+    { value: "medium", label: "Medium", rank: 1 },
+    { value: "low", label: "Low", rank: 2 }
+  ];
+  function prioRank(p) {
+    for (var i = 0; i < PRIORITIES.length; i++) if (PRIORITIES[i].value === p) return PRIORITIES[i].rank;
+    return 1;
+  }
+  var REPEAT_OK = /^(daily|weekly|monthly)$/;
+  var tasks = load();
+  var filter = "all";
+  var editingId = null;
+  var flushEdit = null; // saves a half-finished inline edit if the page is closed
+
+  // Everything is already saved on each change; this also covers a task being
+  // edited when the tab or browser closes, and asks the browser not to evict the data.
+  var lastDay = "";    // local date of the last render, for midnight rollover detection
+  var query = "";      // search text: UI state only, never persisted
+  var pending = null;  // last deleted task awaiting undo: { task, index, timer }
+  window.addEventListener("pagehide", function () { if (flushEdit) flushEdit(); save(); finalizePending(); });
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState === "hidden") { if (flushEdit) flushEdit(); save(); }
+  });
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
+
+  var listEl = document.getElementById("list");
+  var doneListEl = document.getElementById("done-list");
+  var activeSecEl = document.getElementById("active-section");
+  var completedSecEl = document.getElementById("completed-section");
+  var activeNEl = document.getElementById("active-n");
+  var completedNEl = document.getElementById("completed-n");
+  var emptyEl = document.getElementById("empty");
+  var filtersEl = document.getElementById("filters");
+  var formEl = document.getElementById("add-form");
+  var inputEl = document.getElementById("new-task");
+  var prioEl = document.getElementById("new-prio");
+
+  prioEl.addEventListener("change", function () { prioEl.setAttribute("data-prio", prioEl.value); });
+
+  // Theme: auto (follow system) / light / dark. The brightness slider scales light mode only.
+  var THEME_KEY = "todo-tracker-theme";
+  var themeEl = document.getElementById("theme-mode");
+  var brightEl = document.getElementById("bright");
+  var brightWrapEl = document.getElementById("bright-wrap");
+  var darkQuery = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
+  var themePrefs = { mode: "auto", bright: 100 };
+  try {
+    var tp = JSON.parse(localStorage.getItem(THEME_KEY));
+    if (tp && /^(auto|light|dark)$/.test(tp.mode)) themePrefs.mode = tp.mode;
+    if (tp && tp.bright >= 70 && tp.bright <= 100) themePrefs.bright = tp.bright;
+  } catch (e) {}
+  function applyTheme() {
+    var root = document.documentElement;
+    if (themePrefs.mode === "auto") root.removeAttribute("data-theme");
+    else root.setAttribute("data-theme", themePrefs.mode);
+    root.style.setProperty("--b", themePrefs.bright + "%");
+    var dark = themePrefs.mode === "dark" || (themePrefs.mode === "auto" && darkQuery && darkQuery.matches);
+    brightWrapEl.hidden = dark;
+    themeEl.value = themePrefs.mode;
+    brightEl.value = themePrefs.bright;
+  }
+  function saveTheme() {
+    try { localStorage.setItem(THEME_KEY, JSON.stringify(themePrefs)); } catch (e) {}
+  }
+  themeEl.addEventListener("change", function () { themePrefs.mode = themeEl.value; applyTheme(); saveTheme(); });
+  brightEl.addEventListener("input", function () { themePrefs.bright = Number(brightEl.value); applyTheme(); saveTheme(); });
+  if (darkQuery) {
+    if (darkQuery.addEventListener) darkQuery.addEventListener("change", applyTheme);
+    else if (darkQuery.addListener) darkQuery.addListener(applyTheme);
+  }
+  applyTheme();
+
+  function load() {
+    try {
+      var raw = localStorage.getItem(STORAGE_KEY);
+      var data = raw ? JSON.parse(raw) : [];
+      if (!Array.isArray(data)) return [];
+      data.forEach(function (t) {
+        if (!t.priority) t.priority = "medium";
+        if (t.repeat !== undefined && !(REPEAT_OK.test(String(t.repeat)) && t.due)) delete t.repeat;
+      });
+      return data;
+    } catch (e) { return []; }
+  }
+  function save() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks)); return true; } catch (e) { return false; }
+  }
+  // Attachment file contents live in IndexedDB (no practical size limit);
+  // each task keeps only metadata {fid, name, type, size} in localStorage.
+  var dbPromise = null;
+  function openDb(cb) {
+    if (!dbPromise) {
+      dbPromise = [];
+      var req;
+      try { req = indexedDB.open("todo-tracker-files", 1); } catch (e) { req = null; }
+      var waiting = dbPromise;
+      var finish = function (db) { dbPromise = { db: db }; waiting.forEach(function (f) { f(db); }); };
+      if (!req) { finish(null); }
+      else {
+        req.onupgradeneeded = function () { req.result.createObjectStore("files", { keyPath: "fid" }); };
+        req.onsuccess = function () { finish(req.result); };
+        req.onerror = function () { finish(null); };
+      }
+    }
+    if (dbPromise.db !== undefined) cb(dbPromise.db); else dbPromise.push(cb);
+  }
+  function putFile(fid, blob, cb) {
+    openDb(function (db) {
+      if (!db) return cb(false);
+      var tx = db.transaction("files", "readwrite");
+      tx.objectStore("files").put({ fid: fid, blob: blob });
+      tx.oncomplete = function () { cb(true); };
+      tx.onerror = tx.onabort = function () { cb(false); };
+    });
+  }
+  function getFile(fid, cb) {
+    openDb(function (db) {
+      if (!db) return cb(null);
+      var req = db.transaction("files").objectStore("files").get(fid);
+      req.onsuccess = function () { cb(req.result ? req.result.blob : null); };
+      req.onerror = function () { cb(null); };
+    });
+  }
+  function deleteFiles(fids) {
+    if (!fids.length) return;
+    openDb(function (db) {
+      if (!db) return;
+      var store = db.transaction("files", "readwrite").objectStore("files");
+      fids.forEach(function (f) { store.delete(f); });
+    });
+  }
+  function addAttachment(id, file) {
+    var fid = newId();
+    putFile(fid, file, function (ok) {
+      var t = tasks.filter(function (x) { return x.id === id; })[0];
+      if (!ok || !t) {
+        if (!ok) alert("Could not store " + file.name + ".");
+        else deleteFiles([fid]);
+        return;
+      }
+      if (!t.attachments) t.attachments = [];
+      t.attachments.push({ fid: fid, name: file.name, type: file.type, size: file.size });
+      save(); render();
+    });
+  }
+  function removeAttachment(id, idx) {
+    tasks.forEach(function (t) {
+      if (t.id === id && t.attachments) deleteFiles(t.attachments.splice(idx, 1).map(function (a) { return a.fid; }));
+    });
+    save(); render();
+  }
+  function downloadAttachment(a) {
+    function go(url, revoke) {
+      var l = document.createElement("a");
+      l.href = url; l.download = a.name;
+      document.body.appendChild(l); l.click(); document.body.removeChild(l);
+      if (revoke) setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    }
+    if (!a.fid) { if (a.data) go(a.data, false); return; } // legacy data-URL attachment
+    getFile(a.fid, function (blob) {
+      if (!blob) { alert("File not found in browser storage."); return; }
+      go(URL.createObjectURL(blob), true);
+    });
+  }
+  function hasFiles(e) {
+    var types = e.dataTransfer && e.dataTransfer.types;
+    if (!types) return false;
+    for (var i = 0; i < types.length; i++) if (types[i] === "Files") return true;
+    return false;
+  }
+  // A file dropped outside a task would make the browser open it and leave the page.
+  window.addEventListener("dragover", function (e) { if (hasFiles(e)) e.preventDefault(); });
+  window.addEventListener("drop", function (e) { if (hasFiles(e)) e.preventDefault(); });
+  function fmtSize(n) {
+    if (!n) return "";
+    return n < 1024 ? n + " B" : n < 1048576 ? Math.round(n / 1024) + " KB" : (n / 1048576).toFixed(1) + " MB";
+  }
+  function fmtTime(ms) {
+    return new Date(ms).toLocaleString(undefined, { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  }
+  function newId() {
+    return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  }
+
+  function addTask(text, priority, due, repeat) {
+    var t = { id: newId(), text: text, status: "todo", priority: priority };
+    if (due) { t.due = due; if (REPEAT_OK.test(repeat || "")) t.repeat = repeat; }
+    tasks.push(t);
+    save(); render();
+  }
+  function setDue(id, due) {
+    tasks.forEach(function (t) {
+      if (t.id !== id) return;
+      if (due) t.due = due; else { delete t.due; delete t.repeat; } // no due date -> no repeat
+    });
+    save(); render();
+  }
+  function setRepeat(id, repeat) {
+    tasks.forEach(function (t) {
+      if (t.id !== id) return;
+      if (t.due && REPEAT_OK.test(repeat)) t.repeat = repeat; else delete t.repeat;
+    });
+    save(); render();
+  }
+  // ---- Recurrence: pure local-date arithmetic on YYYY-MM-DD strings (no Date/UTC/DST involved) ----
+  function pad2(n) { return (n < 10 ? "0" : "") + n; }
+  function daysInMonth(y, m) { // m is 1-12
+    if (m === 2) return (y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0)) ? 29 : 28;
+    return (m === 4 || m === 6 || m === 9 || m === 11) ? 30 : 31;
+  }
+  function addDays(s, n) {
+    var y = Number(s.slice(0, 4)), m = Number(s.slice(5, 7)), d = Number(s.slice(8, 10)) + n;
+    while (d > daysInMonth(y, m)) { d -= daysInMonth(y, m); m++; if (m > 12) { m = 1; y++; } }
+    while (d < 1) { m--; if (m < 1) { m = 12; y--; } d += daysInMonth(y, m); }
+    return y + "-" + pad2(m) + "-" + pad2(d);
+  }
+  function addMonth(s) { // +1 calendar month, clamped to month end
+    var y = Number(s.slice(0, 4)), m = Number(s.slice(5, 7)) + 1, d = Number(s.slice(8, 10));
+    if (m > 12) { m = 1; y++; }
+    if (d > daysInMonth(y, m)) d = daysInMonth(y, m);
+    return y + "-" + pad2(m) + "-" + pad2(d);
+  }
+  // Advances from the existing due date (not from today); if still before today, keeps advancing.
+  // Monthly steps apply to the previous result, so clamping can drift (only matters when
+  // catching up several months of overdue: Jan 31 -> Feb 28 -> Mar 28); that is accepted.
+  function nextDue(due, repeat, today) {
+    var s = due, guard = 0;
+    do {
+      s = repeat === "daily" ? addDays(s, 1) : repeat === "weekly" ? addDays(s, 7) : addMonth(s);
+    } while (s < today && ++guard < 100000);
+    return s;
+  }
+  function todayStr() {
+    var d = new Date();
+    function p(n) { return (n < 10 ? "0" : "") + n; }
+    return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate());
+  }
+  // Earlier due dates first; tasks without a due date go last.
+  function dueCmp(a, b) {
+    if (a.due === b.due) return 0;
+    if (!a.due) return 1;
+    if (!b.due) return -1;
+    return a.due < b.due ? -1 : 1;
+  }
+  function setPriority(id, priority) {
+    tasks.forEach(function (t) { if (t.id === id) t.priority = priority; });
+    save(); render();
+  }
+  function setStatus(id, status) {
+    var spawned = [];
+    tasks.forEach(function (t) {
+      if (t.id !== id || t.status === status) return;
+      t.status = status;
+      if (status === "done") {
+        t.doneAt = Date.now();
+        // Recurrence: the finished instance hands its `repeat` to a new successor and drops it
+        // itself (delete t.repeat). With no repeat left, toggling done -> todo -> done on this
+        // instance can never spawn again, so exactly one successor exists per instance.
+        if (t.repeat && t.due && REPEAT_OK.test(t.repeat)) {
+          spawned.push({ id: newId(), text: t.text, status: "todo", priority: t.priority,
+            due: nextDue(t.due, t.repeat, todayStr()), repeat: t.repeat });
+          delete t.repeat;
+        }
+      } else delete t.doneAt;
+    });
+    tasks = tasks.concat(spawned);
+    save(); render();
+  }
+  function setText(id, text) {
+    tasks.forEach(function (t) { if (t.id === id) t.text = text; });
+    save();
+  }
+  // Undo delete: the task leaves the list at once, but its IndexedDB files are kept
+  // until the toast expires, is replaced by a newer delete, or the page is closed.
+  var toastEl = document.getElementById("toast");
+  var UNDO_MS = 6000;
+  function hideToast() { toastEl.innerHTML = ""; }
+  function showToast() {
+    toastEl.innerHTML = "";
+    var msg = document.createElement("span");
+    msg.textContent = "Task deleted — ";
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.textContent = "Undo";
+    btn.addEventListener("click", undoDelete);
+    toastEl.appendChild(msg);
+    toastEl.appendChild(btn);
+  }
+  // Permanently drops the pending deleted task: removes its attachment files.
+  function finalizePending() {
+    if (!pending) return;
+    var p = pending;
+    pending = null;
+    clearTimeout(p.timer);
+    deleteFiles((p.task.attachments || []).map(function (a) { return a.fid; }).filter(Boolean));
+    hideToast();
+  }
+  function undoDelete() {
+    if (!pending) return;
+    var p = pending;
+    pending = null;
+    clearTimeout(p.timer);
+    tasks.splice(Math.min(p.index, tasks.length), 0, p.task);
+    hideToast();
+    save(); render();
+  }
+  function removeTask(id) {
+    var idx = -1;
+    tasks.forEach(function (t, i) { if (t.id === id) idx = i; });
+    if (idx < 0) return;
+    finalizePending(); // an older pending delete is made permanent now
+    var task = tasks[idx];
+    tasks.splice(idx, 1);
+    pending = { task: task, index: idx, timer: setTimeout(finalizePending, UNDO_MS) };
+    showToast();
+    save(); render();
+  }
+
+  // Not done and due today or earlier (overdue); same local-date string compare as the row highlight.
+  function isDue(t, today) { return t.status !== "done" && !!t.due && t.due <= today; }
+  function dueCount() {
+    var today = todayStr();
+    return tasks.filter(function (t) { return isDue(t, today); }).length;
+  }
+  function renderFilters() {
+    filtersEl.innerHTML = "";
+    var today = todayStr();
+    [{ value: "all", label: "All" }].concat(STATUSES).concat([{ value: "due", label: "Due" }]).forEach(function (f) {
+      var count = f.value === "all" ? tasks.length
+        : f.value === "due" ? tasks.filter(function (t) { return isDue(t, today); }).length
+        : tasks.filter(function (t) { return t.status === f.value; }).length;
+      var b = document.createElement("button");
+      b.type = "button";
+      b.textContent = f.label + " (" + count + ")";
+      b.setAttribute("aria-pressed", String(filter === f.value));
+      b.addEventListener("click", function () { filter = f.value; render(); });
+      filtersEl.appendChild(b);
+    });
+  }
+
+  function renderItem(t) {
+    var li = document.createElement("li");
+    if (t.status === "done") li.className = "done";
+    li.setAttribute("data-id", t.id);
+
+    if (editingId === t.id) {
+      var edit = document.createElement("input");
+      edit.type = "text";
+      edit.className = "edit";
+      edit.value = t.text;
+      edit.setAttribute("aria-label", "Edit task");
+      var finished = false;
+      function commit() {
+        if (finished) return; finished = true;
+        var v = edit.value.trim();
+        if (v) setText(t.id, v);
+        editingId = null; render();
+      }
+      edit.addEventListener("keydown", function (e) {
+        if (e.key === "Enter") commit();
+        if (e.key === "Escape") { finished = true; editingId = null; render(); }
+      });
+      edit.addEventListener("blur", commit);
+      flushEdit = function () { var v = edit.value.trim(); if (v) setText(t.id, v); };
+      li.appendChild(edit);
+      setTimeout(function () { edit.focus(); edit.select(); }, 0);
+    } else {
+      var span = document.createElement("span");
+      span.className = "text";
+      span.textContent = t.text;
+      span.title = "Double-click to edit";
+      span.addEventListener("dblclick", function () { editingId = t.id; render(); });
+      li.appendChild(span);
+    }
+
+    var sel = document.createElement("select");
+    sel.setAttribute("aria-label", "Status");
+    sel.setAttribute("data-status", t.status);
+    STATUSES.forEach(function (s) {
+      var o = document.createElement("option");
+      o.value = s.value; o.textContent = s.label;
+      if (s.value === t.status) o.selected = true;
+      sel.appendChild(o);
+    });
+    sel.addEventListener("change", function () { setStatus(t.id, sel.value); });
+    li.appendChild(sel);
+
+    var ps = document.createElement("select");
+    ps.className = "prio";
+    ps.setAttribute("aria-label", "Priority");
+    ps.setAttribute("data-prio", t.priority);
+    PRIORITIES.slice().reverse().forEach(function (p) {
+      var o = document.createElement("option");
+      o.value = p.value; o.textContent = p.label;
+      if (p.value === t.priority) o.selected = true;
+      ps.appendChild(o);
+    });
+    ps.addEventListener("change", function () { setPriority(t.id, ps.value); });
+    li.appendChild(ps);
+
+    var dueIn = document.createElement("input");
+    dueIn.type = "date";
+    dueIn.className = "due";
+    dueIn.value = t.due || "";
+    dueIn.setAttribute("aria-label", "Due date");
+    var today = todayStr();
+    if (t.due && t.status !== "done") {
+      if (t.due < today) { dueIn.setAttribute("data-state", "overdue"); dueIn.title = "Overdue"; }
+      else if (t.due === today) { dueIn.setAttribute("data-state", "today"); dueIn.title = "Due today"; }
+      else dueIn.title = "Due date";
+    } else dueIn.title = t.due ? "Due date" : "Set a due date";
+    dueIn.addEventListener("change", function () { setDue(t.id, dueIn.value); });
+    li.appendChild(dueIn);
+
+    var rs = document.createElement("select");
+    rs.className = "rep";
+    rs.setAttribute("aria-label", "Repeat");
+    [["", "No repeat"], ["daily", "Daily"], ["weekly", "Weekly"], ["monthly", "Monthly"]].forEach(function (r) {
+      var o = document.createElement("option");
+      o.value = r[0]; o.textContent = r[1];
+      if (r[0] === (t.repeat || "")) o.selected = true;
+      rs.appendChild(o);
+    });
+    if (!t.due) { rs.disabled = true; rs.title = "Set a due date to enable repeat"; }
+    else if (t.status === "done" && !t.repeat) { rs.title = "Repeat (a finished task has already created its next one)"; }
+    else rs.title = "Repeat";
+    rs.addEventListener("change", function () { setRepeat(t.id, rs.value); });
+    li.appendChild(rs);
+
+    var fileIn = document.createElement("input");
+    fileIn.type = "file";
+    fileIn.multiple = true;
+    fileIn.hidden = true;
+    fileIn.addEventListener("change", function () {
+      Array.prototype.forEach.call(fileIn.files, function (f) { addAttachment(t.id, f); });
+    });
+    var clip = document.createElement("button");
+    clip.type = "button";
+    clip.className = "clip";
+    clip.textContent = "📎";
+    clip.title = "Attach file";
+    clip.setAttribute("aria-label", "Attach file");
+    clip.addEventListener("click", function () { fileIn.click(); });
+    li.appendChild(clip);
+    li.appendChild(fileIn);
+
+    var del = document.createElement("button");
+    del.type = "button";
+    del.className = "del";
+    del.textContent = "×";
+    del.setAttribute("aria-label", "Delete task");
+    del.addEventListener("click", function () { removeTask(t.id); });
+    li.appendChild(del);
+
+    li.addEventListener("dragover", function (e) {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "copy";
+      li.classList.add("dropping");
+    });
+    li.addEventListener("dragleave", function (e) {
+      if (!li.contains(e.relatedTarget)) li.classList.remove("dropping");
+    });
+    li.addEventListener("drop", function (e) {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      li.classList.remove("dropping");
+      Array.prototype.forEach.call(e.dataTransfer.files, function (f) { addAttachment(t.id, f); });
+    });
+
+    var atts = t.attachments || [];
+    if ((t.status === "done" && t.doneAt) || atts.length || t.repeat) {
+      var meta = document.createElement("div");
+      meta.className = "meta";
+      if (t.repeat) {
+        var rb = document.createElement("span");
+        rb.className = "rep-badge";
+        rb.textContent = "↻ " + t.repeat;
+        rb.title = "Repeats " + t.repeat + " when completed";
+        meta.appendChild(rb);
+      }
+      if (t.status === "done" && t.doneAt) {
+        var st = document.createElement("span");
+        st.className = "stamp";
+        st.textContent = "Done " + fmtTime(t.doneAt);
+        meta.appendChild(st);
+      }
+      atts.forEach(function (a, i) {
+        var box = document.createElement("span");
+        box.className = "att";
+        var link = document.createElement("a");
+        link.href = "#";
+        link.textContent = a.name;
+        link.title = "Download " + a.name + (a.size ? " (" + fmtSize(a.size) + ")" : "");
+        link.addEventListener("click", function (e) { e.preventDefault(); downloadAttachment(a); });
+        var rm = document.createElement("button");
+        rm.type = "button";
+        rm.textContent = "×";
+        rm.setAttribute("aria-label", "Remove attachment " + a.name);
+        rm.addEventListener("click", function () { removeAttachment(t.id, i); });
+        box.appendChild(link);
+        box.appendChild(rm);
+        meta.appendChild(box);
+      });
+      li.appendChild(meta);
+    }
+
+    return li;
+  }
+
+  function render() {
+    flushEdit = null;
+    renderFilters();
+    listEl.innerHTML = "";
+    doneListEl.innerHTML = "";
+    var q = query.trim().toLowerCase();
+    function matchesQuery(t) {
+      if (!q) return true;
+      if (String(t.text).toLowerCase().indexOf(q) >= 0) return true;
+      return (t.attachments || []).some(function (a) { return a && String(a.name).toLowerCase().indexOf(q) >= 0; });
+    }
+    var today = todayStr();
+    lastDay = today;
+    function matchesFilter(t) {
+      return filter === "all" || (filter === "due" ? isDue(t, today) : t.status === filter);
+    }
+    var visible = tasks.filter(function (t) { return matchesFilter(t) && matchesQuery(t); });
+    // Active: highest priority first; ties keep the order they were added.
+    // Then earlier due date first (undated last); remaining ties keep insertion order.
+    function order(a, b) { return prioRank(a.t.priority) - prioRank(b.t.priority) || dueCmp(a.t, b.t) || a.i - b.i; }
+    var active = visible.filter(function (t) { return t.status !== "done"; })
+      .map(function (t, i) { return { t: t, i: i }; })
+      .sort(order)
+      .map(function (x) { return x.t; });
+    var completed = visible.filter(function (t) { return t.status === "done"; })
+      .map(function (t, i) { return { t: t, i: i }; })
+      .sort(order)
+      .map(function (x) { return x.t; });
+    active.forEach(function (t) { listEl.appendChild(renderItem(t)); });
+    completed.forEach(function (t) { doneListEl.appendChild(renderItem(t)); });
+    activeSecEl.hidden = active.length === 0;
+    completedSecEl.hidden = completed.length === 0;
+    activeNEl.textContent = "(" + active.length + ")";
+    completedNEl.textContent = "(" + completed.length + ")";
+    emptyEl.hidden = visible.length > 0;
+    emptyEl.textContent = tasks.length === 0 ? "No tasks yet. Add one above."
+      : q ? "No tasks match your search." : filter === "due" ? "Nothing due or overdue." : "No tasks with this status.";
+    var n = dueCount();
+    document.title = (n > 0 ? "(" + n + ") " : "") + "To-Do Tracker";
+    applyRowFocus(false);
+  }
+
+  // ---- Keyboard shortcuts ----
+  // focusedId tracks the highlighted row by task id so it survives render() rebuilding the DOM.
+  var focusedId = null;
+  var helpEl = document.getElementById("help");
+  function visibleRows() {
+    var rows = [];
+    Array.prototype.forEach.call(listEl.children, function (li) { rows.push(li); });
+    Array.prototype.forEach.call(doneListEl.children, function (li) { rows.push(li); });
+    return rows;
+  }
+  function applyRowFocus(scroll) {
+    var rows = visibleRows();
+    var found = null;
+    rows.forEach(function (li) {
+      var on = focusedId !== null && li.getAttribute("data-id") === focusedId;
+      if (on) { li.setAttribute("aria-current", "true"); found = li; }
+      else li.removeAttribute("aria-current");
+    });
+    if (focusedId !== null && !found) focusedId = null; // task no longer visible
+    if (found && scroll) { try { found.scrollIntoView({ block: "nearest" }); } catch (e) {} }
+  }
+  function setRowFocus(id) { focusedId = id; applyRowFocus(true); }
+  function moveRowFocus(dir) {
+    var ids = visibleRows().map(function (li) { return li.getAttribute("data-id"); });
+    if (!ids.length) return;
+    var i = ids.indexOf(focusedId);
+    if (i < 0) i = dir > 0 ? 0 : ids.length - 1;
+    else i = Math.max(0, Math.min(ids.length - 1, i + dir));
+    setRowFocus(ids[i]);
+  }
+  function toggleHelp(show) {
+    helpEl.hidden = !show;
+    if (show) { try { document.getElementById("help-close").focus(); } catch (e) {} }
+  }
+  document.getElementById("help-close").addEventListener("click", function () { toggleHelp(false); });
+  helpEl.addEventListener("click", function (e) { if (e.target === helpEl) toggleHelp(false); });
+  document.addEventListener("keydown", function (e) {
+    if (e.ctrlKey || e.altKey || e.metaKey || e.defaultPrevented) return;
+    var el = e.target;
+    var tag = el && el.tagName ? el.tagName.toUpperCase() : "";
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (el && el.isContentEditable)) return;
+    var k = e.key;
+    if (!helpEl.hidden) { // overlay open: only close / toggle
+      if (k === "Escape" || k === "?") { e.preventDefault(); toggleHelp(false); inputEl.blur(); }
+      return;
+    }
+    if (k === "?") { e.preventDefault(); toggleHelp(true); return; }
+    if (k === "n") { e.preventDefault(); inputEl.focus(); return; }
+    if (k === "/") { e.preventDefault(); searchEl.focus(); return; }
+    if (k === "Escape") { if (focusedId !== null) { focusedId = null; applyRowFocus(false); } return; }
+    if (k === "ArrowDown" || k === "ArrowUp") { e.preventDefault(); moveRowFocus(k === "ArrowDown" ? 1 : -1); return; }
+    if (focusedId === null) return;
+    var cur = null;
+    tasks.forEach(function (t) { if (t.id === focusedId) cur = t; });
+    if (!cur) return;
+    if (k === " " || k === "Spacebar") {
+      if (tag === "BUTTON" || tag === "A") return; // let a focused button (e.g. Undo) activate normally
+      e.preventDefault();
+      setStatus(cur.id, cur.status === "done" ? "todo" : "done");
+    } else if (k === "e") {
+      e.preventDefault();
+      editingId = cur.id; render();
+    } else if (k === "Delete" || k === "Backspace") {
+      e.preventDefault();
+      var ids = visibleRows().map(function (li) { return li.getAttribute("data-id"); });
+      var i = ids.indexOf(cur.id);
+      var nextId = i >= 0 ? (ids[i + 1] || ids[i - 1] || null) : null;
+      focusedId = nextId; // set first: removeTask() re-renders, which applies it
+      removeTask(cur.id);
+    }
+  });
+
+  // The search box lives outside render(), so typing keeps focus and caret across re-renders.
+  var searchEl = document.getElementById("search");
+  var searchClearEl = document.getElementById("search-clear");
+  function setQuery(v) {
+    query = v;
+    searchClearEl.hidden = v === "";
+    render();
+  }
+  searchEl.addEventListener("input", function () { setQuery(searchEl.value); });
+  searchEl.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && searchEl.value) { searchEl.value = ""; setQuery(""); }
+  });
+  searchClearEl.addEventListener("click", function () { searchEl.value = ""; setQuery(""); searchEl.focus(); });
+
+  // ---- Backup / restore ----
+  var BACKUP_APP = "todo-tracker";
+  var BACKUP_VERSION = 1;
+
+  function blobToBase64(blob, cb) {
+    var r = new FileReader();
+    r.onload = function () {
+      var s = String(r.result);
+      var i = s.indexOf(",");
+      cb(i < 0 ? "" : s.slice(i + 1));
+    };
+    r.onerror = function () { cb(null); };
+    r.readAsDataURL(blob);
+  }
+  function base64ToBlob(b64, type) {
+    var bin = atob(b64);
+    var bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new Blob([bytes], { type: type || "" });
+  }
+
+  function backupFilename() { return "todo-backup-" + todayStr() + ".json"; }
+
+  function exportBackup() {
+    var fids = [];
+    tasks.forEach(function (t) {
+      (t.attachments || []).forEach(function (a) { if (a && a.fid) fids.push(a); });
+    });
+    var parts = [];
+    var missing = 0;
+    var i = 0;
+    var btn = document.getElementById("backup-btn");
+    btn.disabled = true;
+    function finish() {
+      var head = JSON.stringify({ app: BACKUP_APP, version: BACKUP_VERSION, exportedAt: new Date().toISOString(), tasks: tasks, theme: themePrefs });
+      // head ends with "}" -> reopen it to append the files array without joining big strings
+      var out = [head.slice(0, -1) + ',"files":['];
+      parts.forEach(function (p, k) { out.push(k ? "," : "", p); });
+      out.push("]}");
+      var blob = new Blob(out, { type: "application/json" });
+      var url = URL.createObjectURL(blob);
+      var l = document.createElement("a");
+      l.href = url; l.download = backupFilename();
+      document.body.appendChild(l); l.click(); document.body.removeChild(l);
+      setTimeout(function () { URL.revokeObjectURL(url); }, 10000);
+      btn.disabled = false;
+      if (missing) alert("Backup saved, but " + missing + " attachment file(s) were not found in browser storage and are not included.");
+    }
+    function next() {
+      if (i >= fids.length) return finish();
+      var a = fids[i++];
+      getFile(a.fid, function (blob) {
+        if (!blob) { missing++; return next(); }
+        blobToBase64(blob, function (b64) {
+          if (b64 === null) missing++;
+          else parts.push(JSON.stringify({ fid: a.fid, name: a.name || "", type: a.type || blob.type || "", data: b64 }));
+          next();
+        });
+      });
+    }
+    next();
+  }
+
+  var STATUS_OK = /^(todo|progress|done)$/;
+  var PRIO_OK = /^(high|medium|low)$/;
+  function isObj(x) { return x && typeof x === "object" && !Array.isArray(x); }
+
+  // Returns { error: "..." } or { tasks: [...], files: [...], theme: {...}|null }. Copies known fields only.
+  function validateBackup(text) {
+    var d;
+    try { d = JSON.parse(text); } catch (e) { return { error: "The file is not valid JSON." }; }
+    if (!isObj(d) || d.app !== BACKUP_APP) return { error: "This is not a To-Do Tracker backup file." };
+    if (d.version !== BACKUP_VERSION) return { error: "Unsupported backup version: " + String(d.version) + "." };
+    if (!Array.isArray(d.tasks)) return { error: "The backup has no valid task list." };
+    var seen = {};
+    var out = [];
+    for (var i = 0; i < d.tasks.length; i++) {
+      var t = d.tasks[i];
+      var n = "Task " + (i + 1) + ": ";
+      if (!isObj(t)) return { error: n + "not an object." };
+      if (typeof t.id !== "string" || !t.id) return { error: n + "missing id." };
+      if (typeof t.text !== "string") return { error: n + "missing text." };
+      if (typeof t.status !== "string" || !STATUS_OK.test(t.status)) return { error: n + "invalid status." };
+      if (t.priority !== undefined && (typeof t.priority !== "string" || !PRIO_OK.test(t.priority))) return { error: n + "invalid priority." };
+      if (seen[t.id]) return { error: n + "duplicate id." };
+      seen[t.id] = true;
+      var c = { id: t.id, text: t.text, status: t.status, priority: t.priority || "medium" };
+      if (t.due !== undefined && t.due !== null && t.due !== "") {
+        if (typeof t.due !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(t.due)) return { error: n + "invalid due date." };
+        c.due = t.due;
+      }
+      // repeat: valid value + a due date, otherwise silently dropped
+      if (typeof t.repeat === "string" && REPEAT_OK.test(t.repeat) && c.due) c.repeat = t.repeat;
+      if (t.doneAt !== undefined && t.doneAt !== null) {
+        if (typeof t.doneAt !== "number" || !isFinite(t.doneAt)) return { error: n + "invalid doneAt." };
+        c.doneAt = t.doneAt;
+      }
+      if (t.attachments !== undefined) {
+        if (!Array.isArray(t.attachments)) return { error: n + "invalid attachments." };
+        c.attachments = [];
+        for (var j = 0; j < t.attachments.length; j++) {
+          var a = t.attachments[j];
+          if (!isObj(a) || typeof a.name !== "string" || (typeof a.fid !== "string" && typeof a.data !== "string")) return { error: n + "invalid attachment." };
+          var ca = { name: a.name, type: typeof a.type === "string" ? a.type : "", size: typeof a.size === "number" ? a.size : 0 };
+          if (typeof a.fid === "string" && a.fid) ca.fid = a.fid;
+          else ca.data = a.data; // legacy data-URL attachment
+          c.attachments.push(ca);
+        }
+      }
+      out.push(c);
+    }
+    var files = [];
+    if (d.files !== undefined) {
+      if (!Array.isArray(d.files)) return { error: "The backup's file list is invalid." };
+      for (var k = 0; k < d.files.length; k++) {
+        var f = d.files[k];
+        if (!isObj(f) || typeof f.fid !== "string" || !f.fid || typeof f.data !== "string") return { error: "Attachment file " + (k + 1) + " is invalid." };
+        files.push({ fid: f.fid, type: typeof f.type === "string" ? f.type : "", data: f.data });
+      }
+    }
+    var theme = null;
+    if (isObj(d.theme) && typeof d.theme.mode === "string" && /^(auto|light|dark)$/.test(d.theme.mode)) {
+      theme = { mode: d.theme.mode, bright: (typeof d.theme.bright === "number" && d.theme.bright >= 70 && d.theme.bright <= 100) ? d.theme.bright : 100 };
+    }
+    return { tasks: out, files: files, theme: theme };
+  }
+
+  function applyRestore(res, replace) {
+    var byFid = {};
+    res.files.forEach(function (f) { byFid[f.fid] = f; });
+    var incoming = res.tasks;
+    if (!replace) {
+      var have = {};
+      tasks.forEach(function (t) { have[t.id] = true; });
+      incoming = incoming.filter(function (t) { return !have[t.id]; });
+    }
+    var write = [];
+    var wanted = {};
+    incoming.forEach(function (t) {
+      (t.attachments || []).forEach(function (a) { if (a.fid && byFid[a.fid] && !wanted[a.fid]) { wanted[a.fid] = true; write.push(byFid[a.fid]); } });
+    });
+    var written = [];
+    var i = 0;
+    function fail() {
+      deleteFiles(written);
+      alert("Restore failed: could not store attachment files. Nothing was changed.");
+    }
+    function done() {
+      finalizePending(); // a restore makes any pending undo-delete permanent
+      if (replace) {
+        var old = [];
+        tasks.forEach(function (t) {
+          (t.attachments || []).forEach(function (a) { if (a.fid && !wanted[a.fid]) old.push(a.fid); });
+        });
+        deleteFiles(old);
+        tasks = incoming;
+        if (res.theme) { themePrefs.mode = res.theme.mode; themePrefs.bright = res.theme.bright; applyTheme(); saveTheme(); }
+      } else {
+        tasks = tasks.concat(incoming);
+      }
+      editingId = null;
+      save(); render();
+      alert((replace ? "Restored " : "Merged ") + incoming.length + " task(s).");
+    }
+    function next() {
+      if (i >= write.length) return done();
+      var f = write[i++];
+      var blob;
+      try { blob = base64ToBlob(f.data, f.type); } catch (e) { return fail(); }
+      putFile(f.fid, blob, function (ok) {
+        if (!ok) return fail();
+        written.push(f.fid);
+        next();
+      });
+    }
+    next();
+  }
+
+  function handleRestoreFile(file) {
+    var r = new FileReader();
+    r.onerror = function () { alert("Could not read the file. Nothing was changed."); };
+    r.onload = function () {
+      var res = validateBackup(String(r.result));
+      if (res.error) { alert("Restore failed: " + res.error + " Nothing was changed."); return; }
+      var replace = confirm("Restore backup with " + res.tasks.length + " task(s)?\n\nOK = replace current tasks with the backup.\nCancel = merge (add only tasks whose id is not already present).");
+      applyRestore(res, replace);
+    };
+    r.readAsText(file);
+  }
+
+  document.getElementById("backup-btn").addEventListener("click", exportBackup);
+  var restoreFileEl = document.getElementById("restore-file");
+  document.getElementById("restore-btn").addEventListener("click", function () { restoreFileEl.click(); });
+  restoreFileEl.addEventListener("change", function () {
+    var f = restoreFileEl.files && restoreFileEl.files[0];
+    restoreFileEl.value = "";
+    if (f) handleRestoreFile(f);
+  });
+
+  formEl.addEventListener("submit", function (e) {
+    e.preventDefault();
+    var v = inputEl.value.trim();
+    if (!v) return;
+    addTask(v, prioEl.value, newDueEl.value, newRepeatEl.value);
+    inputEl.value = "";
+    newDueEl.value = "";
+    newRepeatEl.value = "";
+    syncNewRepeat();
+    inputEl.focus();
+  });
+  // The add-form repeat select is only usable when a due date is chosen.
+  var newDueEl = document.getElementById("new-due");
+  var newRepeatEl = document.getElementById("new-repeat");
+  function syncNewRepeat() {
+    newRepeatEl.disabled = !newDueEl.value;
+    if (!newDueEl.value) newRepeatEl.value = "";
+    newRepeatEl.title = newDueEl.value ? "Repeat" : "Set a due date to enable repeat";
+  }
+  newDueEl.addEventListener("input", syncNewRepeat);
+  newDueEl.addEventListener("change", syncNewRepeat);
+
+  // Startup sweep: a page closed during the undo window may not have finished deleting
+  // the files of its last deleted task; drop any stored file no task references.
+  function sweepOrphans() {
+    var used = {};
+    tasks.forEach(function (t) { (t.attachments || []).forEach(function (a) { if (a && a.fid) used[a.fid] = true; }); });
+    openDb(function (db) {
+      if (!db) return;
+      var store = db.transaction("files", "readwrite").objectStore("files");
+      var req = store.openCursor();
+      req.onsuccess = function () {
+        var c = req.result;
+        if (!c) return;
+        if (!used[c.key]) c.delete();
+        c.continue();
+      };
+    });
+  }
+  sweepOrphans();
+
+  // ---- Reminders (optional browser notifications) ----
+  // State under its own key: { enabled, day: "YYYY-MM-DD", ids: { taskId: true } } where ids are the
+  // tasks already notified on `day`. A new day resets the set. Everything is try/catch-guarded.
+  var NOTIFY_KEY = "todo-tracker-notify";
+  var notifyState = { enabled: false, day: "", ids: {} };
+  try {
+    var ns = JSON.parse(localStorage.getItem(NOTIFY_KEY));
+    if (ns && typeof ns === "object") {
+      notifyState.enabled = ns.enabled === true;
+      if (typeof ns.day === "string" && ns.ids && typeof ns.ids === "object" && !Array.isArray(ns.ids)) {
+        notifyState.day = ns.day; notifyState.ids = ns.ids;
+      }
+    }
+  } catch (e) {}
+  function saveNotify() {
+    try { localStorage.setItem(NOTIFY_KEY, JSON.stringify(notifyState)); } catch (e) {}
+  }
+  function notifySupported() {
+    try { return typeof window.Notification === "function" || typeof window.Notification === "object" && !!window.Notification; } catch (e) { return false; }
+  }
+  function notifyPermission() {
+    try { return notifySupported() ? String(window.Notification.permission) : "unsupported"; } catch (e) { return "unsupported"; }
+  }
+  function notifyOn() { return notifyState.enabled && notifyPermission() === "granted"; }
+  var notifyBtn = document.getElementById("notify-btn");
+  function syncNotifyBtn() {
+    var perm = notifyPermission();
+    var on = notifyOn();
+    notifyBtn.textContent = "Reminders: " + (on ? "On" : "Off");
+    notifyBtn.setAttribute("aria-pressed", String(on));
+    if (perm === "unsupported") {
+      notifyBtn.disabled = true;
+      notifyBtn.title = "Notifications are not supported here (needs a modern browser and a secure context such as https or localhost)";
+    } else if (perm === "denied") {
+      notifyBtn.disabled = true;
+      notifyBtn.title = "Notifications are blocked for this site; allow them in the browser's site settings to use reminders";
+    } else {
+      notifyBtn.disabled = false;
+      notifyBtn.title = on ? "Reminders are on: you get one notification a day for due or overdue tasks. Click to turn off."
+        : "Get one notification a day when tasks are due or overdue (asks for permission)";
+    }
+  }
+  function checkNotify() {
+    try {
+      if (!notifyOn()) return;
+      var today = todayStr();
+      if (notifyState.day !== today) { notifyState.day = today; notifyState.ids = {}; saveNotify(); }
+      var due = tasks.filter(function (t) { return isDue(t, today); });
+      var fresh = due.filter(function (t) { return !notifyState.ids[t.id]; });
+      if (!fresh.length) return;
+      fresh.forEach(function (t) { notifyState.ids[t.id] = true; });
+      saveNotify(); // record first, so a reload can never repeat this notification
+      var n = new window.Notification("To-Do Tracker", {
+        body: due.length === 1 ? "1 task due or overdue" : due.length + " tasks due or overdue",
+        tag: "todo-tracker-due"
+      });
+      n.onclick = function () { try { window.focus(); n.close(); } catch (e) {} };
+    } catch (e) {}
+  }
+  function setNotifyEnabled(on) {
+    notifyState.enabled = on;
+    saveNotify();
+    syncNotifyBtn();
+    if (on) checkNotify();
+  }
+  notifyBtn.addEventListener("click", function () {
+    try {
+      if (notifyState.enabled && notifyOn()) { setNotifyEnabled(false); return; }
+      var perm = notifyPermission();
+      if (perm === "granted") { setNotifyEnabled(true); return; }
+      if (perm !== "default") { syncNotifyBtn(); return; }
+      var settled = false;
+      var answer = function (p) {
+        if (settled) return; settled = true;
+        if (p === "granted") setNotifyEnabled(true); else { notifyState.enabled = false; saveNotify(); syncNotifyBtn(); }
+      };
+      var r = window.Notification.requestPermission(answer); // old API takes a callback, new one returns a promise
+      if (r && typeof r.then === "function") r.then(answer, function () { answer("denied"); });
+    } catch (e) { syncNotifyBtn(); }
+  });
+
+  // Day rollover + reminders: re-render when the local date changes (midnight), then check reminders.
+  function tick() {
+    if (todayStr() !== lastDay) render();
+    syncNotifyBtn(); // permission may have been changed in the browser's site settings
+    checkNotify();
+  }
+  setInterval(tick, 60000);
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState === "visible") tick();
+  });
+
+  render();
+  syncNotifyBtn();
+  checkNotify();
+
+  // Optional install/offline support: only over http(s); from file:// none of this runs.
+  try {
+    if ((location.protocol === "http:" || location.protocol === "https:") && "serviceWorker" in navigator) {
+      var mf = document.createElement("link");
+      mf.rel = "manifest";
+      mf.href = "manifest.json";
+      document.head.appendChild(mf);
+      navigator.serviceWorker.register("sw.js").then(null, function () {});
+    }
+  } catch (e) {}
+})();
+</script>
+</body>
+</html>
